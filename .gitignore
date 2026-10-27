@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Base de datos SQLite (datos personales y facturas)
+*.db
+*.sqlite
+*.sqlite3
+
+# Configuración local del usuario (carpeta base, rutas)
+# Si quieres subir un config de ejemplo, renómbralo a config.example.json
+*.json
+!config.example.json
+
+# Logs
+*.log
+logs/
+
+# PDFs generados
+*.pdf
+
+# Archivos de sistema
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Visual Studio Code
+.vscode/
+
+# Archivos temporales
+*.tmp
+*.bak
+~$*
+
+# Accesos directos de Windows
+*.lnk
