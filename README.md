@@ -1,14 +1,4 @@
-# Programa de Facturación para Autónomos (versión antigua)
-
-> ## ⭐ Hay una versión nueva
-> Este repositorio guarda la **primera versión** del programa. La versión actual, con más funciones y lista para descargar **sin instalar nada**, está aquí:
->
-> 👉 **Descarga:** https://irenesara.github.io/facturacion/
-> 👉 **Código:** https://github.com/irenesara/facturacion
->
-> La versión nueva añade: número de factura editable, pestaña de **Ingresos** con el IVA separado por tipos, **Gastos** que se rellenan solos leyendo el PDF, hoja de **Cuentas** por trimestre con exportación a Excel, y versiones para **Windows y Mac**.
-
----
+# Programa de Facturación para Autónomos
 
 Aplicación de escritorio en Python para gestionar la facturación de autónomos y pequeños negocios. Funciona en Windows (y, con Python instalado, también en Mac y Linux).
 
