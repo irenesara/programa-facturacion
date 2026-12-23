@@ -36,11 +36,32 @@ from app.calculos import (
     parse_fecha,
     redondear,
 )
-from app.numeracion import obtener_siguiente_numero
+from app.numeracion import (
+    sugerir_siguiente_numero,
+    validar_numero_manual,
+    ultima_factura_posterior,
+)
 from app.pdf import generar_pdf_factura
 from app.ui.clientes import abrir_en_explorador
 from app.ui.autocompletar import CampoAutocompletar
 from app.ui.mis_datos import VentanaMisDatos, obtener_thumbnail
+
+
+# Ancho mínimo (píxeles) de cada columna de las líneas: título y casillas usan los mismos.
+COLUMNAS_LINEA = [
+    ("Concepto", 280, tk.W),
+    ("Cant.", 60, tk.E),
+    ("Precio (€)", 95, tk.E),
+    ("Dto. %", 65, tk.E),
+    ("IVA %", 70, tk.CENTER),
+    ("Importe", 105, tk.E),
+    ("", 40, tk.CENTER),
+]
+
+
+def configurar_columnas_linea(frame) -> None:
+    for i, (_, ancho, _) in enumerate(COLUMNAS_LINEA):
+        frame.columnconfigure(i, minsize=ancho, weight=1 if i == 0 else 0)
 
 
 class FilaLineaEditable:
@@ -64,6 +85,7 @@ class FilaLineaEditable:
 
         self.frame = ttk.Frame(parent)
         self.frame.pack(fill=tk.X, pady=2, padx=4)
+        configurar_columnas_linea(self.frame)
 
         self.var_cant = tk.StringVar(value="1")
         self.var_precio = tk.StringVar(value="")
@@ -76,30 +98,30 @@ class FilaLineaEditable:
             self.frame,
             buscar=buscar_conceptos,
             al_elegir=self._on_elegir_sugerencia,
-            width=36,
+            width=10,
         )
-        self.ent_concepto.pack(side=tk.LEFT, padx=(0, 4))
+        self.ent_concepto.grid(row=0, column=0, sticky="ew", padx=(0, 4))
         self.ent_concepto.bind("<KeyRelease>", lambda _: self._notificar(), add="+")
 
         # 2. Cantidad
         self.ent_cant = ttk.Entry(
-            self.frame, textvariable=self.var_cant, width=6, justify=tk.RIGHT
+            self.frame, textvariable=self.var_cant, width=3, justify=tk.RIGHT
         )
-        self.ent_cant.pack(side=tk.LEFT, padx=(0, 4))
+        self.ent_cant.grid(row=0, column=1, sticky="ew", padx=(0, 4))
         self.ent_cant.bind("<KeyRelease>", lambda _: self._notificar())
 
         # 3. Precio
         self.ent_precio = ttk.Entry(
-            self.frame, textvariable=self.var_precio, width=11, justify=tk.RIGHT
+            self.frame, textvariable=self.var_precio, width=3, justify=tk.RIGHT
         )
-        self.ent_precio.pack(side=tk.LEFT, padx=(0, 4))
+        self.ent_precio.grid(row=0, column=2, sticky="ew", padx=(0, 4))
         self.ent_precio.bind("<KeyRelease>", lambda _: self._notificar())
 
         # 4. Descuento %
         self.ent_dto = ttk.Entry(
-            self.frame, textvariable=self.var_dto, width=6, justify=tk.RIGHT
+            self.frame, textvariable=self.var_dto, width=3, justify=tk.RIGHT
         )
-        self.ent_dto.pack(side=tk.LEFT, padx=(0, 4))
+        self.ent_dto.grid(row=0, column=3, sticky="ew", padx=(0, 4))
         self.ent_dto.bind("<KeyRelease>", lambda _: self._notificar())
         self.ent_dto.bind("<Return>", lambda _: self.on_intro_final(self))
 
@@ -108,24 +130,24 @@ class FilaLineaEditable:
             self.frame,
             textvariable=self.var_iva,
             values=["21", "10", "4", "0"],
-            width=5,
+            width=3,
             state="readonly",
         )
-        self.cb_iva.pack(side=tk.LEFT, padx=(0, 6))
+        self.cb_iva.grid(row=0, column=4, sticky="ew", padx=(0, 4))
         self.cb_iva.bind("<<ComboboxSelected>>", lambda _: self._notificar())
         self.cb_iva.bind("<Return>", lambda _: self.on_intro_final(self))
 
         # 6. Importe (Label en tiempo real)
         self.lbl_importe = ttk.Label(
-            self.frame, text="", width=13, anchor=tk.E, font=("Helvetica", 9, "bold")
+            self.frame, text="", anchor=tk.E, font=("Helvetica", 9, "bold")
         )
-        self.lbl_importe.pack(side=tk.LEFT, padx=(0, 6))
+        self.lbl_importe.grid(row=0, column=5, sticky="ew", padx=(0, 4))
 
         # 7. Botón eliminar fila [x]
         self.btn_del = ttk.Button(
             self.frame, text="✕", width=3, command=lambda: self.on_eliminar(self)
         )
-        self.btn_del.pack(side=tk.LEFT)
+        self.btn_del.grid(row=0, column=6, padx=(2, 0))
 
         if linea_inicial:
             self._cargar_linea(linea_inicial)
@@ -385,10 +407,24 @@ class EditorFactura(tk.Toplevel):
         frame_meta = ttk.Frame(contenedor)
         frame_meta.pack(fill=tk.X, pady=(0, 6))
 
+        # Nº de factura: se propone el siguiente correlativo, pero se puede cambiar
+        ttk.Label(frame_meta, text="Nº factura:").pack(side=tk.LEFT)
+        self.var_numero = tk.StringVar()
+        self._numero_editado_a_mano = False
+        ent_numero = ttk.Entry(frame_meta, textvariable=self.var_numero, width=12)
+        ent_numero.pack(side=tk.LEFT, padx=(4, 2))
+        ent_numero.bind("<Key>", lambda e: self._marcar_numero_manual())
+        btn_sugerir = ttk.Button(
+            frame_meta, text="↻", width=3, command=self._restaurar_numero_sugerido
+        )
+        btn_sugerir.pack(side=tk.LEFT, padx=(0, 16))
+
         ttk.Label(frame_meta, text="Fecha emisión:").pack(side=tk.LEFT)
         self.var_fecha = tk.StringVar(value=datetime.now().strftime("%d/%m/%Y"))
         ent_fecha = ttk.Entry(frame_meta, textvariable=self.var_fecha, width=12)
         ent_fecha.pack(side=tk.LEFT, padx=(4, 16))
+        # Si cambia la fecha (p. ej. de año) se recalcula la sugerencia
+        ent_fecha.bind("<FocusOut>", lambda e: self._actualizar_numero_sugerido())
 
         ttk.Label(frame_meta, text="Vencimiento:").pack(side=tk.LEFT)
         self.var_vencimiento = tk.StringVar()
@@ -416,24 +452,11 @@ class EditorFactura(tk.Toplevel):
         frame_th = ttk.Frame(frame_lineas_contenedor)
         frame_th.pack(fill=tk.X, padx=4, pady=(0, 4))
 
-        ttk.Label(frame_th, text="Concepto", font=("Helvetica", 9, "bold"), width=36).pack(
-            side=tk.LEFT, padx=(0, 4)
-        )
-        ttk.Label(frame_th, text="Cant.", font=("Helvetica", 9, "bold"), width=6, anchor=tk.E).pack(
-            side=tk.LEFT, padx=(0, 4)
-        )
-        ttk.Label(frame_th, text="Precio (€)", font=("Helvetica", 9, "bold"), width=11, anchor=tk.E).pack(
-            side=tk.LEFT, padx=(0, 4)
-        )
-        ttk.Label(frame_th, text="Dto. %", font=("Helvetica", 9, "bold"), width=6, anchor=tk.E).pack(
-            side=tk.LEFT, padx=(0, 4)
-        )
-        ttk.Label(frame_th, text="IVA %", font=("Helvetica", 9, "bold"), width=5, anchor=tk.CENTER).pack(
-            side=tk.LEFT, padx=(0, 6)
-        )
-        ttk.Label(frame_th, text="Importe", font=("Helvetica", 9, "bold"), width=13, anchor=tk.E).pack(
-            side=tk.LEFT, padx=(0, 6)
-        )
+        configurar_columnas_linea(frame_th)
+        for col, (titulo, _, alineacion) in enumerate(COLUMNAS_LINEA):
+            ttk.Label(frame_th, text=titulo, font=("Helvetica", 9, "bold"), anchor=alineacion).grid(
+                row=0, column=col, sticky="ew", padx=(0, 4)
+            )
 
         # Canvas con scroll para las líneas editables
         self.canvas_lineas = tk.Canvas(frame_lineas_contenedor, highlightthickness=0)
@@ -566,7 +589,24 @@ class EditorFactura(tk.Toplevel):
         else:
             self.lbl_nif.config(text="NIF / CIF:")
 
+    def _marcar_numero_manual(self):
+        self._numero_editado_a_mano = True
+
+    def _actualizar_numero_sugerido(self):
+        """Rellena el Nº con el siguiente correlativo, salvo que lo haya escrito a mano."""
+        if self._numero_editado_a_mano:
+            return
+        try:
+            self.var_numero.set(sugerir_siguiente_numero(self.conn, self.var_fecha.get()))
+        except Exception:
+            pass
+
+    def _restaurar_numero_sugerido(self):
+        self._numero_editado_a_mano = False
+        self._actualizar_numero_sugerido()
+
     def _inicializar_nueva(self):
+        self._actualizar_numero_sugerido()
         # La factura nueva empieza con una línea vacía
         self._agregar_fila_vacia()
         self.ent_nombre.focus_set()
@@ -594,6 +634,7 @@ class EditorFactura(tk.Toplevel):
 
         self.var_fecha.set(formato_fecha(factura.fecha))
         self.var_vencimiento.set(formato_fecha(factura.vencimiento or ""))
+        self._actualizar_numero_sugerido()
         self.var_aplica_retencion.set(bool(factura.aplica_retencion))
         self.txt_notas.delete("1.0", tk.END)
         self.txt_notas.insert("1.0", factura.notas or "")
@@ -835,13 +876,32 @@ class EditorFactura(tk.Toplevel):
             fecha_iso = parse_fecha(self.var_fecha.get())
             venc_str = self.var_vencimiento.get().strip()
             venc_iso = parse_fecha(venc_str) if venc_str else None
+            numero = validar_numero_manual(
+                self.conn, self.var_numero.get(), factura_id=self.factura_id
+            )
         except ValueError as ve:
             messagebox.showwarning("Atención", str(ve), parent=self)
             return
 
+        # Aviso (no bloqueo) si ya hay facturas de ese año con fecha posterior
+        posterior = ultima_factura_posterior(self.conn, fecha_iso)
+        if posterior:
+            seguir = messagebox.askyesno(
+                "Fecha anterior a otra factura",
+                f"Ya existe la factura {posterior[0]} con fecha {formato_fecha(posterior[1])}, "
+                f"posterior a la de esta ({formato_fecha(fecha_iso)}).\n\n"
+                "Normalmente las facturas deben ir en orden de fecha y número. "
+                "¿Desea emitirla igualmente?",
+                icon="warning",
+                parent=self,
+            )
+            if not seguir:
+                return
+
         # 3. Confirmación de emisión
         confirma = messagebox.askyesno(
             "Confirmar emisión",
+            f"Se emitirá la factura nº {numero}.\n"
             "Una vez emitida no podrá modificarse.\n¿Desea emitir la factura y generar el PDF?",
             icon="warning",
             parent=self,
@@ -876,8 +936,8 @@ class EditorFactura(tk.Toplevel):
             fid = save_borrador_factura(self.conn, factura)
             factura.id = fid
 
-            # Obtener correlativo
-            numero = obtener_siguiente_numero(self.conn, factura.fecha)
+            # Comprobar de nuevo que el número sigue libre (ya con el id del borrador)
+            numero = validar_numero_manual(self.conn, numero, factura_id=fid)
 
             # Congelar snapshots
             emisor = get_emisor(self.conn)

@@ -11,6 +11,9 @@ from app.ui.mis_datos import VentanaMisDatos, obtener_thumbnail
 from app.ui.clientes import PestanaClientes, abrir_en_explorador
 from app.ui.productos import PestanaProductos
 from app.ui.facturas import PestanaFacturas
+from app.ui.gastos import PestanaGastos
+from app.ui.ingresos import PestanaIngresos
+from app.ui.cuentas import PestanaCuentas
 
 
 class VentanaPrincipal(tk.Tk):
@@ -19,6 +22,9 @@ class VentanaPrincipal(tk.Tk):
 
         self.geometry("1020x720")
         self.minsize(880, 580)
+
+        # Errores dentro de botones/pestañas: guardarlos y avisar (pythonw no los enseña)
+        self.report_callback_exception = self._registrar_error
 
         # Conexión a la base de datos
         self.conn = get_connection()
@@ -33,11 +39,26 @@ class VentanaPrincipal(tk.Tk):
         # Comprobar primer arranque después de que la ventana se dibuje
         self.after(100, self._verificar_primer_arranque)
 
+    def _registrar_error(self, exc, val, tb):
+        import traceback
+        from datetime import datetime
+        detalle = "".join(traceback.format_exception(exc, val, tb))
+        try:
+            from app.config import carpeta_config
+            ruta = carpeta_config() / "errores.log"
+            with open(ruta, "a", encoding="utf-8") as fh:
+                fh.write(f"\n===== {datetime.now():%d/%m/%Y %H:%M:%S} =====\n{detalle}")
+        except Exception:
+            pass
+        messagebox.showerror("Error", f"Ha ocurrido un error:\n\n{val}\n\n(Detalle guardado en errores.log)", parent=self)
+
     def _configurar_estilos(self):
         style = ttk.Style(self)
         try:
             # En Windows usar el tema nativo 'vista' o 'clam'
-            if "vista" in style.theme_names():
+            if sys.platform == "darwin" and "aqua" in style.theme_names():
+                style.theme_use("aqua")
+            elif "vista" in style.theme_names():
                 style.theme_use("vista")
             elif "clam" in style.theme_names():
                 style.theme_use("clam")
@@ -129,6 +150,10 @@ class VentanaPrincipal(tk.Tk):
         menu_archivo.add_command(
             label="Abrir carpeta de clientes", command=self._abrir_carpeta_clientes
         )
+        menu_archivo.add_command(
+            label="Abrir carpeta de gastos",
+            command=lambda: abrir_en_explorador(get_carpeta_base() / "Gastos"),
+        )
         menu_archivo.add_separator()
         menu_archivo.add_command(label="Salir", command=self.destroy)
 
@@ -155,6 +180,24 @@ class VentanaPrincipal(tk.Tk):
         )
         self.notebook.add(self.tab_facturas, text="  Facturas  ")
 
+        # 4. Ingresos (facturas emitidas + añadidas)
+        self.tab_ingresos = PestanaIngresos(
+            self.notebook, self.conn, get_carpeta_base_cb=get_carpeta_base
+        )
+        self.notebook.add(self.tab_ingresos, text="  Ingresos  ")
+
+        # 5. Gastos (facturas recibidas)
+        self.tab_gastos = PestanaGastos(
+            self.notebook, self.conn, get_carpeta_base_cb=get_carpeta_base
+        )
+        self.notebook.add(self.tab_gastos, text="  Gastos  ")
+
+        # 5. Cuentas (ingresos y gastos)
+        self.tab_cuentas = PestanaCuentas(
+            self.notebook, self.conn, get_carpeta_base_cb=get_carpeta_base
+        )
+        self.notebook.add(self.tab_cuentas, text="  Cuentas  ")
+
         # Al cambiar de pestaña, recargar los datos
         self.notebook.bind("<<NotebookTabChanged>>", self._on_cambio_pestana)
 
@@ -166,6 +209,12 @@ class VentanaPrincipal(tk.Tk):
             self.tab_productos.recargar()
         elif tab_actual == str(self.tab_facturas):
             self.tab_facturas.recargar()
+        elif tab_actual == str(self.tab_ingresos):
+            self.tab_ingresos.recargar()
+        elif tab_actual == str(self.tab_gastos):
+            self.tab_gastos.recargar()
+        elif tab_actual == str(self.tab_cuentas):
+            self.tab_cuentas.recargar()
 
     def _verificar_primer_arranque(self):
         if not is_emisor_completo(self.conn):

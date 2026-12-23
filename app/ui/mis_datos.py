@@ -297,6 +297,27 @@ class VentanaMisDatos(tk.Toplevel):
         # Actualizar config.json si cambió
         set_carpeta_base(nueva_carpeta)
 
+        # Guardar una copia del logotipo dentro de la carpeta de datos, para que
+        # siga saliendo en las facturas aunque se mueva o borre la imagen original.
+        ruta_logo = self.var_logo.get().strip()
+        if ruta_logo:
+            try:
+                origen = Path(ruta_logo)
+                destino = nueva_carpeta / f"logo{origen.suffix.lower()}"
+                if origen.exists() and origen.resolve() != destino.resolve():
+                    import shutil
+                    for viejo in nueva_carpeta.glob("logo.*"):
+                        if viejo.suffix.lower() in (".png", ".jpg", ".jpeg") and viejo != destino:
+                            try:
+                                viejo.unlink()
+                            except Exception:
+                                pass
+                    shutil.copy2(origen, destino)
+                    ruta_logo = str(destino)
+                    self.var_logo.set(ruta_logo)
+            except Exception:
+                pass  # si no se puede copiar, se usa la imagen original
+
         emisor = Emisor(
             nombre=nombre,
             nif=nif,
@@ -308,7 +329,7 @@ class VentanaMisDatos(tk.Toplevel):
             email=self.var_email.get().strip(),
             iban=self.var_iban.get().strip(),
             porcentaje_retencion=porc_ret,
-            ruta_logo=self.var_logo.get().strip(),
+            ruta_logo=ruta_logo,
             carpeta_base=str(nueva_carpeta),
             iva_por_defecto=iva_def,
         )
