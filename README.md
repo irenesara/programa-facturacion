@@ -1,68 +1,104 @@
-# Programa de Facturación para Autónomos
+# Programa de Facturación para Autónomos (Escritorio, Python)
 
-Aplicación de escritorio en Python para gestionar la facturación de autónomos y pequeños negocios. Funciona en Windows (y, con Python instalado, también en Mac y Linux).
+Aplicación de escritorio en Python para Windows (multiplataforma) diseñada para la gestión integral de facturación de autónomos y pequeños negocios.
 
-## 🚀 Cómo usar esta versión
+## 🚀 Cómo abrir el programa
 
-### 1. Descargar el código
-Pulsa el botón verde **Code → Download ZIP** y descomprime el archivo (clic derecho → *Extraer todo*).
+Puede abrir la aplicación de cualquiera de las siguientes formas:
 
-### 2. Instalar Python (solo la primera vez)
-Descárgalo de [python.org](https://www.python.org/downloads/) e instálalo.
-En Windows, **marca la casilla «Add Python to PATH»** durante la instalación.
+1. **Desde el Escritorio de Windows (Recomendado):**
+   - Haga doble clic en el acceso directo **`Facturación.lnk`** que se ha creado en su Escritorio.
+   - *(Si necesita regenerar el acceso directo en cualquier momento, ejecute `python crear_acceso_directo.py`)*.
 
-### 3. Instalar las librerías (solo la primera vez)
-Abre la carpeta descomprimida, escribe `cmd` en la barra de la dirección y pulsa Enter. En la ventana negra escribe:
+2. **Haciendo doble clic en el lanzador:**
+   - En esta carpeta, haga doble clic en **`Iniciar_Facturacion.bat`**.
+
+3. **Desde la terminal o consola de comandos:**
+   ```bash
+   python main.py
+   ```
+
+---
+
+## 🛠️ Requisitos e instalación
+
+- **Python 3.10 o superior**
+- Dependencia externa requerida: `reportlab`
+
+Para instalar las dependencias:
 ```bash
-pip install reportlab pillow
+pip install -r requirements.txt
 ```
 
-### 4. Abrir el programa
-- **Windows:** doble clic en `Iniciar_Facturacion.bat`.
-  Si quieres un acceso directo en el Escritorio, ejecuta una vez `python crear_acceso_directo.py`.
-- **Mac / Linux:** en el Terminal, dentro de la carpeta: `python3 main.py`
+---
 
-La primera vez se abre la ventana **Mis datos** para que pongas tu nombre, NIF y dirección. Tus datos se guardan en tu ordenador, en `Documentos/Facturación`.
+## 📂 Estructura del proyecto
+
+```
+PROGRAMA DE FACTURACIÓN/
+├── main.py                     # Punto de entrada de la aplicación
+├── requirements.txt            # Dependencias (reportlab)
+├── Iniciar_Facturacion.bat     # Lanzador para Windows
+├── crear_acceso_directo.py     # Utilidad para crear el acceso directo en el Escritorio
+├── config.json                 # Configuración de ruta base
+├── app/
+│   ├── config.py               # Gestión de ruta base y configuración
+│   ├── db.py                   # Conexión SQLite, esquemas y operaciones
+│   ├── models.py               # Dataclasses (Emisor, Cliente, Producto, Factura, LineaFactura)
+│   ├── calculos.py             # Cálculos de bases, IVA, IRPF con Decimal y formateo
+│   ├── numeracion.py           # Numeración correlativa AAAA-NNNN y regla no decreciente
+│   ├── carpetas.py             # Sanitización y gestión de carpetas de clientes en disco
+│   ├── pdf.py                  # Generación de PDF profesional con ReportLab
+│   └── ui/
+│       ├── ventana_principal.py# Ventana con menú y pestañas
+│       ├── mis_datos.py        # Configuración del emisor, logo y carpeta base
+│       ├── clientes.py         # Pestaña y diálogo de clientes
+│       ├── productos.py        # Pestaña y catálogo de productos/servicios
+│       └── facturas.py         # Pestaña de facturas, filtros, resumen trimestral y editor
+└── tests/
+    ├── test_calculos.py        # Pruebas de cálculos monetarios y formateo
+    ├── test_numeracion.py      # Pruebas de numeración anual y fechas no decrecientes
+    ├── test_carpetas.py        # Pruebas de nombres de carpeta y ordenación alfabética
+    ├── test_pdf_y_flujo.py     # Pruebas de generación de PDF y snapshots
+    └── test_criterios_aceptacion.py # Verificación exhaustiva de los 12 criterios del SPEC
+```
 
 ---
 
-## 💼 Qué incluye esta versión
+## 💼 Características principales
 
-- **Primer arranque asistido:** si no hay datos del emisor, se abre *Mis datos* para rellenar nombre, NIF y dirección.
-- **Clientes:** carpeta en disco por cliente (`Documentos/Facturación/Clientes/<nombre>/`), orden alfabético sin distinguir mayúsculas ni tildes y apertura de la carpeta con un clic.
-- **Autocompletado:** al escribir el cliente o el concepto aparecen coincidencias anteriores; los conceptos proponen su último precio e IVA y se guardan solos en *Conceptos guardados*. Un cliente nuevo escrito en la factura se crea automáticamente.
-- **Facturas:**
-  - Retención IRPF activada para empresas y desactivada para particulares.
-  - Líneas libres o del catálogo, reordenables, con recálculo en tiempo real de bases, IVA por tipo, retención y total.
-  - Al emitir se asigna el número correlativo (`AAAA-NNNN`) y se crea el PDF en la carpeta del cliente. Una factura emitida no se puede modificar ni borrar.
-  - Las fechas de un mismo año no pueden ir hacia atrás.
-  - Estados: borrador → emitida → cobrada (con fecha de cobro y opción de deshacerlo).
-- **Resumen trimestral:** base, IVA repercutido desglosado por tipo, retenciones y total facturado.
-- **PDF:** formato A4 con logotipo, datos fiscales, desglose de impuestos, IBAN y notas.
-
-> ⚠️ Este programa no está adaptado a VERI\*FACTU. Los cálculos son orientativos: revísalos con tu gestoría. Se ofrece tal cual, sin garantía.
+- **Primer arranque asistido:** Si no hay datos de emisor configurados, se abre automáticamente la ventana "Mis datos" para ingresar Nombre, NIF y Dirección obligatorios.
+- **Gestión de clientes:**
+  - Creación automática de carpeta en disco por cliente (`<carpeta_base>/Clientes/<nombre>/`).
+  - Sanitización estricta de nombres para nombres de carpeta válidos en Windows.
+  - Orden alfabético natural insensible a mayúsculas y acentos (`Álvarez` se ordena con la A).
+  - Apertura directa de la carpeta del cliente en el Explorador de archivos con un solo clic.
+- **Catálogo y autocompletado predictivo (CAMBIO 01):**
+  - Factura como **plantilla libre**: ya no es obligatorio crear clientes ni productos antes de facturar. Se puede escribir libremente en el editor.
+  - Al escribir el nombre del cliente o el concepto, aparece una lista desplegable con coincidencias previas (búsqueda insensible a mayúsculas y acentos).
+  - Al elegir una sugerencia de concepto, se propone su **último precio** y su **IVA**, seleccionando el precio para poder sobrescribirlo de inmediato.
+  - Al emitir, los conceptos nuevos se guardan automáticamente en el historial de **"Conceptos guardados"**, y los existentes actualizan su último precio y contador de uso.
+  - Al escribir un cliente nuevo en la factura, se crea automáticamente su ficha y carpeta en disco al emitir o guardar borrador. Si se modifica un cliente existente, el sistema pregunta si desea actualizar su ficha.
+- **Editor y emisión de facturas:**
+  - Selección de cliente con asignación automática de retención según tipo (empresa = retención activada, particular = desactivada).
+  - Adición de productos desde catálogo o líneas libres personalizadas.
+  - Reordenación de líneas (subir / bajar).
+  - Recálculo en tiempo real de bases, cuotas de IVA por tipo, retención y total.
+  - **Inmutabilidad:** Al emitir se congelan los snapshots de emisor y cliente, se asigna número correlativo (`AAAA-NNNN`) y se genera el archivo PDF en la carpeta del cliente. Una factura emitida no puede ser alterada ni eliminada.
+  - Validación de fechas no decrecientes por año.
+  - Estados: `borrador` ➔ `emitida` ➔ `cobrada` (con fecha de cobro y opción de revertir cobro).
+- **Resumen trimestral:**
+  - Consulta automática por trimestre (T1, T2, T3, T4) y año.
+  - Suma de base imponible, desglose exacto de IVA repercutido por cada tipo, retenciones y total facturado.
+- **Generación de PDF profesional:**
+  - Formato A4 con diseño limpio, cabecera con logotipo, datos de facturación, desglose tributario, datos bancarios (IBAN) y notas.
 
 ---
 
-## 🧪 Pruebas automáticas
+## 🧪 Pruebas automatizadas
+
+Para ejecutar todas las pruebas unitarias y de integración:
 ```bash
 python -m unittest
 ```
 
-## 📂 Estructura
-```
-├── main.py                  # Punto de entrada
-├── requirements.txt         # Librerías necesarias
-├── Iniciar_Facturacion.bat  # Lanzador para Windows
-├── crear_acceso_directo.py  # Crea el acceso directo en el Escritorio
-├── app/
-│   ├── config.py            # Carpeta de datos y configuración
-│   ├── db.py                # Base de datos SQLite
-│   ├── models.py            # Emisor, Cliente, Producto, Factura, LineaFactura
-│   ├── calculos.py          # Bases, IVA e IRPF con Decimal y formato español
-│   ├── numeracion.py        # Numeración correlativa AAAA-NNNN
-│   ├── carpetas.py          # Carpetas de clientes en disco
-│   ├── pdf.py               # PDF de la factura (ReportLab)
-│   └── ui/                  # Ventanas: principal, mis datos, clientes, conceptos y facturas
-└── tests/                   # Pruebas automáticas
-```
